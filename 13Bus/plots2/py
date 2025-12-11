@@ -1,0 +1,87 @@
+import pandas as pd
+import matplotlib.pyplot as plt
+
+# File paths (adjust to your actual locations)
+
+# Load data for node 634
+volt_634_with_ev = pd.read_csv(f"IEEE13Nodeckt_Mon_volt_671_1.csv")
+volt_634_no_ev = pd.read_csv(f"IEEE13Nodeckt_Mon_volt_671_no_ev_1.csv")
+ev_634_agg = pd.read_csv(f"IEEE13Nodeckt_Mon_ev_671_a_1.csv")
+
+# Base voltage for 4.16 kV level (line-to-neutral)
+base_voltage = 2400  # 4.16 kV / sqrt(3)
+
+# Convert voltages to pu
+for df in [volt_634_with_ev, volt_634_no_ev]:
+    df['V1_pu'] = df[' V1'] / base_voltage
+    df['V2_pu'] = df[' V2'] / base_voltage
+    df['V3_pu'] = df[' V3'] / base_voltage
+    # Calculate unbalance
+    df['V_avg'] = (df[' V1'] + df[' V2'] + df[' V3']) / 3
+    df['V_unbalance'] = df[[' V1', ' V2', ' V3']].apply(
+        lambda row: max(abs(row - df.loc[row.name, 'V_avg'])) / df.loc[row.name, 'V_avg'] * 100, axis=1)
+
+# Plot 1: Voltage Magnitude Comparison (Node 634)
+plt.figure(figsize=(10, 6))
+plt.plot(volt_634_with_ev['hour'], volt_634_with_ev['V1_pu'], label='With EVs (Phase 1)', color='b')
+plt.plot(volt_634_no_ev['hour'], volt_634_no_ev['V1_pu'], label='Without EVs (Phase 1)', color='r', linestyle='--')
+plt.axhline(1.05, color='gray', linestyle='--', linewidth=0.5, label='1.05 pu')
+plt.axhline(0.95, color='gray', linestyle='--', linewidth=0.5, label='0.95 pu')
+plt.xlabel('Hour')
+plt.ylabel('Voltage (pu)')
+plt.title('Voltage Magnitude Comparison at Node 634')
+plt.legend()
+plt.grid(True)
+plt.show()
+
+# Plot 2: Voltage Unbalance Comparison (Node 634)
+plt.figure(figsize=(10, 6))
+plt.plot(volt_634_with_ev['hour'], volt_634_with_ev['V_unbalance'], label='With EVs', color='b')
+plt.plot(volt_634_no_ev['hour'], volt_634_no_ev['V_unbalance'], label='Without EVs', color='r', linestyle='--')
+plt.axhline(3, color='gray', linestyle='--', linewidth=0.5, label='3% Threshold')
+plt.xlabel('Hour')
+plt.ylabel('Voltage Unbalance (%)')
+plt.title('Voltage Unbalance Comparison at Node 634')
+plt.legend()
+plt.grid(True)
+plt.show()
+
+# Plot 3: Voltage vs. EV Power (With EVs Only, Node 634)
+plt.figure(figsize=(10, 6))
+ax1 = plt.gca()
+ax1.plot(volt_634_with_ev['hour'], volt_634_with_ev['V1_pu'], label='V1 (pu)', color='b')
+ax1.set_xlabel('Hour')
+ax1.set_ylabel('Voltage (pu)', color='b')
+ax1.tick_params(axis='y', labelcolor='b')
+ax1.axhline(1.05, color='gray', linestyle='--', linewidth=0.5)
+ax1.axhline(0.95, color='gray', linestyle='--', linewidth=0.5)
+
+ax2 = ax1.twinx()
+ax2.plot(ev_634_agg['hour'], ev_634_agg[' P1 (kW)'], label='P1 (kW)', color='r')
+ax2.plot(ev_634_agg['hour'], ev_634_agg[' Q1 (kvar)'], label='Q1 (kvar)', color='g', linestyle='--')
+ax2.set_ylabel('Power (kW/kvar)', color='r')
+ax2.tick_params(axis='y', labelcolor='r')
+
+plt.title('Voltage vs. EV Power at Node 634 (With EVs)')
+ax1.legend(loc='upper left')
+ax2.legend(loc='upper right')
+plt.grid(True)
+plt.show()
+
+# Plot 4: Minimum and Maximum Voltage (Node 634)
+min_max_with_ev = volt_634_with_ev[['V1_pu', 'V2_pu', 'V3_pu']].agg(['min', 'max'], axis=1)
+min_max_no_ev = volt_634_no_ev[['V1_pu', 'V2_pu', 'V3_pu']].agg(['min', 'max'], axis=1)
+
+plt.figure(figsize=(10, 6))
+plt.plot(volt_634_with_ev['hour'], min_max_with_ev['min'], label='Min Voltage (With EVs)', color='b')
+plt.plot(volt_634_with_ev['hour'], min_max_with_ev['max'], label='Max Voltage (With EVs)', color='b', linestyle='--')
+plt.plot(volt_634_no_ev['hour'], min_max_no_ev['min'], label='Min Voltage (Without EVs)', color='r')
+plt.plot(volt_634_no_ev['hour'], min_max_no_ev['max'], label='Max Voltage (Without EVs)', color='r', linestyle='--')
+plt.axhline(1.05, color='gray', linestyle='--', linewidth=0.5)
+plt.axhline(0.95, color='gray', linestyle='--', linewidth=0.5)
+plt.xlabel('Hour')
+plt.ylabel('Voltage (pu)')
+plt.title('Minimum and Maximum Voltage at Node 634')
+plt.legend()
+plt.grid(True)
+plt.show()
